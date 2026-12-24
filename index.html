@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+
+    <style>
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #e8f0fe;
+            padding: 20px;
+        }
+
+        .container {
+            width: 350px;
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .weather {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .weather input {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            outline: none;
+            border-radius: 25px;
+            background: #f0f0f0;
+            font-size: 15px;
+        }
+
+        .weather button {
+            width: 45px;
+            height: 45px;
+            flex-shrink: 0;
+            border: none;
+            border-radius: 50%;
+            background: #e8f0fe;
+            cursor: pointer;
+        }
+
+        .weather button img {
+            width: 22px;
+        }
+
+        .weather button:hover {
+            background: #d5e3fc;
+        }
+
+        .search-result {
+            text-align: center;
+            margin-top: 25px;
+        }
+
+        .box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .box img {
+            width: 150px;
+            height: 150px;
+            object-fit: contain;
+        }
+
+        .box span {
+            font-size: 22px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .temperature {
+            font-size: 45px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .description {
+            color: gray;
+            font-size: 16px;
+            margin-top: 5px;
+            text-transform: capitalize;
+        }
+
+        .details {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+            gap: 10px;
+        }
+
+        .details .col {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .details img {
+            width: 35px;
+            height: 35px;
+            object-fit: contain;
+        }
+
+        .details p {
+            font-size: 14px;
+            color: gray;
+        }
+
+        .details h3 {
+            font-size: 16px;
+        }
+
+        .message {
+            color: gray;
+            font-size: 15px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 380px) {
+            .container {
+                width: 100%;
+                padding: 20px;
+            }
+
+            .temperature {
+                font-size: 38px;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="weather">
+
+            <input
+                type="text"
+                id="textinput"
+                placeholder="Enter your city"
+            >
+
+            <button id="searchBtn">
+
+                <img
+                    src="https://cdn-icons-png.flaticon.com/512/622/622669.png"
+                    alt="Search"
+                >
+
+            </button>
+
+        </div>
+
+
+        <div class="search-result" id="search-result">
+
+            <p class="message">
+                Search a city to see its weather.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <script>
+
+        // Selecting HTML elements
+
+        const cityInput = document.getElementById("textinput");
+
+        const searchBtn = document.getElementById("searchBtn");
+
+        const result = document.getElementById("search-result");
+
+
+        // Button click event
+
+        searchBtn.addEventListener("click", getWeather);
+
+
+        // Enter key event
+
+        cityInput.addEventListener("keydown", function(event) {
+
+            if (event.key === "Enter") {
+
+                getWeather();
+
+            }
+
+        });
+
+
+        // Weather function
+
+        async function getWeather() {
+
+            // Getting city name
+
+            const city = cityInput.value.trim();
+
+
+            // Checking empty input
+
+            if (city === "") {
+
+                result.innerHTML = `
+                    <p class="message">
+                        Please enter a city name.
+                    </p>
+                `;
+
+                return;
+
+            }
+
+
+            try {
+
+                result.innerHTML = `
+                    <p class="message">Loading weather...</p>
+                `;
+
+
+                // STEP 1: Geocoding API
+                // Convert city name into latitude and longitude
+
+                const geoUrl =
+                    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
+
+
+                const geoResponse = await fetch(geoUrl);
+
+                if (!geoResponse.ok) {
+                    throw new Error("Unable to find city.");
+                }
+
+                const geoData = await geoResponse.json();
+
+
+                // Check whether city exists
+
+                if (!geoData.results || geoData.results.length === 0) {
+
+                    result.innerHTML = `
+                        <p class="message">
+                            City not found. Please enter a valid city.
+                        </p>
+                    `;
+
+                    return;
+
+                }
+
+
+                // Getting latitude and longitude
+
+                const latitude = geoData.results[0].latitude;
+
+                const longitude = geoData.results[0].longitude;
+
+                const cityName = geoData.results[0].name;
+
+                const country = geoData.results[0].country;
+
+
+                // STEP 2: Weather API
+                // Get weather using coordinates
+
+                const weatherUrl =
+                    `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto`;
+
+
+                const weatherResponse = await fetch(weatherUrl);
+
+                if (!weatherResponse.ok) {
+                    throw new Error("Unable to fetch weather data.");
+                }
+
+                const weatherData = await weatherResponse.json();
+
+
+                // Getting current weather details
+
+                const current = weatherData.current;
+
+                const temperature = current.temperature_2m;
+
+                const humidity = current.relative_humidity_2m;
+
+                const windSpeed = current.wind_speed_10m;
+
+                const weatherCode = current.weather_code;
+
+
+                // STEP 3: Weather description and icon
+
+                let description = "";
+
+                let icon = "";
+
+                if (weatherCode === 0) {
+
+                    description = "Clear Sky";
+                    icon = "https://cdn-icons-png.flaticon.com/512/869/869869.png";
+
+                }
+
+                else if (weatherCode === 1 || weatherCode === 2) {
+
+                    description = "Mainly Clear / Partly Cloudy";
+                    icon = "https://cdn-icons-png.flaticon.com/512/1163/1163661.png";
+
+                }
+
+                else if (weatherCode === 3) {
+
+                    description = "Overcast";
+                    icon = "https://cdn-icons-png.flaticon.com/512/414/414927.png";
+
+                }
+
+                else if ([45, 48].includes(weatherCode)) {
+
+                    description = "Foggy";
+                    icon = "https://cdn-icons-png.flaticon.com/512/4005/4005901.png";
+
+                }
+
+                else if ([51, 53, 55, 56, 57].includes(weatherCode)) {
+
+                    description = "Drizzle";
+                    icon = "https://cdn-icons-png.flaticon.com/512/3351/3351979.png";
+
+                }
+
+                else if ([61, 63, 65, 66, 67, 80, 81, 82].includes(weatherCode)) {
+
+                    description = "Rainy";
+                    icon = "https://cdn-icons-png.flaticon.com/512/ rain.png";
+
+                }
+
+                else if ([71, 73, 75, 77, 85, 86].includes(weatherCode)) {
+
+                    description = "Snowy";
+                    icon = "https://cdn-icons-png.flaticon.com/512/642/642102.png";
+
+                }
+
+                else if ([95, 96, 99].includes(weatherCode)) {
+
+                    description = "Thunderstorm";
+                    icon = "https://cdn-icons-png.flaticon.com/512/1959/1959334.png";
+
+                }
+
+                else {
+
+                    description = "Weather information unavailable";
+                    icon = "https://cdn-icons-png.flaticon.com/512/1163/1163661.png";
+
+                }
+
+
+                // STEP 4: Display weather information
+
+                result.innerHTML = `
+
+                    <div class="box">
+
+                        <img src="${icon}" alt="${description}">
+
+                        <span>${cityName}, ${country}</span>
+
+                        <h1 class="temperature">
+                            ${Math.round(temperature)}°C
+                        </h1>
+
+                        <p class="description">
+                            ${description}
+                        </p>
+
+                    </div>
+
+
+                    <div class="details">
+
+                        <div class="col">
+
+                            <img
+                                src="https://cdn-icons-png.flaticon.com/512/728/728093.png"
+                                alt="Humidity"
+                            >
+
+                            <div>
+
+                                <h3>${humidity}%</h3>
+
+                                <p>Humidity</p>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="col">
+
+                            <img
+                                src="https://cdn-icons-png.flaticon.com/512/959/959711.png"
+                                alt="Wind"
+                            >
+
+                            <div>
+
+                                <h3>${windSpeed} km/h</h3>
+
+                                <p>Wind Speed</p>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                `;
+
+            }
+
+
+            // Error handling
+
+            catch (error) {
+
+                result.innerHTML = `
+                    <p class="message">
+                        ${error.message || "Something went wrong. Please try again."}
+                    </p>
+                `;
+
+                console.log(error);
+
+            }
+
+        }
+
+    </script>
+
+</body>
+
+</html>
